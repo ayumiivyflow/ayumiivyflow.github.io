@@ -179,3 +179,6 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--acc
 }
 body.loading .auth-card { visibility:hidden; }
 body.loading::after { content:"🌸 Loading…"; position:fixed; inset:0; display:grid; place-items:center; color:var(--accent); font-weight:700; font-size:18px; }
+
+/* Larger touch targets on phones (usability review) */
+@media (max-width: 760px) { button, .top-actions button { min-height: 44px; } }
