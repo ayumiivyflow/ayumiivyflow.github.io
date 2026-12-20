@@ -1,0 +1,273 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Ivy Flow</title>
+<meta name="description" content="Ivy Flow: a web application for menstrual and reproductive health management.">
+<link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<!-- SIGN IN / REGISTER -->
+<div id="auth" class="auth">
+  <div class="auth-card">
+    <h1>Ivy Flow</h1>
+    <p class="muted" data-t="tagline">Menstrual and reproductive health, in your browser.</p>
+    <div class="seg">
+      <button id="tabLogin" class="on" data-t="signIn">Sign in</button>
+      <button id="tabRegister" data-t="register">Register</button>
+    </div>
+    <form id="authForm">
+      <div id="nameRow" hidden>
+        <label for="authName" data-t="name">Name</label>
+        <input id="authName" autocomplete="name">
+      </div>
+      <label for="authEmail" data-t="email">Email</label>
+      <input id="authEmail" type="email" required autocomplete="email">
+      <label for="authPass" data-t="password">Password</label>
+      <input id="authPass" type="password" required minlength="6" autocomplete="current-password">
+      <button type="submit" id="authSubmit" data-t="signIn">Sign in</button>
+      <p class="msg" id="authMsg"></p>
+    </form>
+    <p class="note" data-t="authNote">Accounts and data are stored only in this browser in this version. The first account created becomes the forum admin.</p>
+    <button class="link" id="langToggleAuth">नेपाली</button>
+  </div>
+</div>
+
+<!-- MAIN APP -->
+<div id="app" class="app" hidden>
+  <aside class="side">
+    <div class="brand">Ivy Flow</div>
+    <nav id="nav">
+      <button data-page="home" class="on" data-t="home">Home</button>
+      <button data-page="log" data-t="logPeriod">Log period</button>
+      <button data-page="pregnancy" data-t="pregnancy">Pregnancy</button>
+      <button data-page="articles" data-t="articles">Articles</button>
+      <button data-page="forum" data-t="forum">Forum</button>
+      <button data-page="reminders" data-t="reminders">Reminders</button>
+      <button data-page="partner" data-t="partner">Partner mode</button>
+      <button data-page="contacts" data-t="contacts">Health contacts</button>
+      <button data-page="profile" data-t="profile">Profile</button>
+    </nav>
+  </aside>
+
+  <main>
+    <header class="top">
+      <button class="menu" id="menuBtn" aria-label="Menu">&#9776;</button>
+      <div><b id="hello"></b><div class="muted" id="todayLine"></div></div>
+      <div class="top-actions">
+        <button class="chip" id="langToggle">नेपाली</button>
+        <button class="chip" id="calToggle">BS</button>
+        <button class="chip" id="logout" data-t="logout">Log out</button>
+      </div>
+    </header>
+
+    <!-- HOME -->
+    <section class="page active" id="page-home">
+      <div class="panel">
+        <h2 data-t="glance">Your cycle at a glance</h2>
+        <div class="stats">
+          <div class="stat"><span data-t="avgCycle">Average cycle</span><b id="avgCycle">-</b></div>
+          <div class="stat"><span data-t="nextPeriod">Next period (estimated)</span><b id="nextPeriod">-</b></div>
+          <div class="stat"><span data-t="ovulation">Ovulation (estimated)</span><b id="ovulation">-</b></div>
+          <div class="stat"><span data-t="fertile">Fertile window</span><b id="fertile">-</b></div>
+        </div>
+        <p class="muted" id="predNote"></p>
+      </div>
+      <div class="panel">
+        <h2 data-t="calendar">Calendar</h2>
+        <div class="legend">
+          <span><i class="sw period"></i><span data-t="lgPeriod">Logged period</span></span>
+          <span><i class="sw predicted"></i><span data-t="lgPredicted">Predicted period</span></span>
+          <span><i class="sw fertile"></i><span data-t="fertile">Fertile window</span></span>
+          <span><i class="sw ovu"></i><span data-t="ovulation">Ovulation</span></span>
+        </div>
+        <div class="monthbar">
+          <button class="small secondary" id="prevMonth">&larr;</button>
+          <b id="monthLabel"></b>
+          <button class="small secondary" id="nextMonth">&rarr;</button>
+        </div>
+        <div class="cal" id="cal"></div>
+        <p class="muted" id="bsNote" hidden></p>
+      </div>
+    </section>
+
+    <!-- LOG -->
+    <section class="page" id="page-log">
+      <div class="grid">
+        <div class="panel">
+          <h2 data-t="logPeriod">Log a period</h2>
+          <label for="startDate" data-t="startDate">Period start date</label>
+          <input type="date" id="startDate">
+          <label for="periodLen" data-t="periodLen">Period length (days)</label>
+          <input type="number" id="periodLen" min="1" max="10" value="5">
+          <label data-t="symptoms">Symptoms</label>
+          <div class="checks" id="symptomBox"></div>
+          <button id="saveCycle" data-t="save">Save period</button>
+          <p class="msg" id="logMsg"></p>
+        </div>
+        <div class="panel">
+          <h2 data-t="history">Cycle history</h2>
+          <ul class="list" id="history"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- PREGNANCY -->
+    <section class="page" id="page-pregnancy">
+      <div class="grid">
+        <div class="panel">
+          <h2 data-t="pregnancy">Pregnancy tracker</h2>
+          <label for="lmp" data-t="lmp">First day of last period (LMP)</label>
+          <input type="date" id="lmp">
+          <button id="calcDue" data-t="calcDue">Calculate due date</button>
+          <button class="secondary" id="clearPreg" data-t="clearPreg">Stop pregnancy tracking</button>
+          <div id="dueOut" class="result"></div>
+        </div>
+        <div class="panel">
+          <h2 data-t="milestones">Weekly milestones</h2>
+          <div id="milestone" class="muted" data-t="milestoneEmpty">Enter your LMP to see this week's milestone.</div>
+          <ul class="list" id="milestoneList"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- ARTICLES -->
+    <section class="page" id="page-articles">
+      <div class="panel">
+        <h2 data-t="articles">Health articles</h2>
+        <div class="seg small-seg">
+          <button id="artAll" class="on" data-t="all">All</button>
+          <button id="artSaved" data-t="saved">Saved</button>
+        </div>
+        <div id="articleList" class="cards"></div>
+      </div>
+      <div class="panel" id="articleView" hidden></div>
+    </section>
+
+    <!-- FORUM -->
+    <section class="page" id="page-forum">
+      <div class="panel">
+        <h2 data-t="forum">Community forum</h2>
+        <label for="postTitle" data-t="postTitle">Title</label>
+        <input id="postTitle" maxlength="120">
+        <label for="postBody" data-t="postBody">Share your experience or question</label>
+        <textarea id="postBody" rows="3" maxlength="2000"></textarea>
+        <label class="inline"><input type="checkbox" id="postAnon"> <span data-t="anon">Post anonymously</span></label>
+        <button id="addPost" data-t="post">Post</button>
+        <p class="msg" id="forumMsg"></p>
+        <p class="note" data-t="forumNote">Be kind. Posts that are reported are reviewed by the admin. Forum posts in this version are stored in this browser only.</p>
+      </div>
+      <div id="posts"></div>
+    </section>
+
+    <!-- REMINDERS -->
+    <section class="page" id="page-reminders">
+      <div class="panel">
+        <h2 data-t="reminders">Reminders and notifications</h2>
+        <label class="inline"><input type="checkbox" id="remPeriod"> <span data-t="remPeriod">Remind me before my next period</span></label>
+        <label for="remPeriodDays" data-t="daysBefore">Days before</label>
+        <input type="number" id="remPeriodDays" min="1" max="7" value="2">
+        <label class="inline"><input type="checkbox" id="remFertile"> <span data-t="remFertile">Remind me when my fertile window starts</span></label>
+        <button id="saveRem" data-t="saveRem">Save reminders</button>
+        <button class="secondary" id="testRem" data-t="testRem">Send a test notification</button>
+        <p class="msg" id="remMsg"></p>
+        <h3 data-t="upcoming">Upcoming reminders</h3>
+        <ul class="list" id="remList"></ul>
+        <p class="note" data-t="remNote">Notifications are shown by your browser while Ivy Flow is open. Reminders that are due are also listed on the Home page.</p>
+      </div>
+    </section>
+
+    <!-- PARTNER -->
+    <section class="page" id="page-partner">
+      <div class="grid">
+        <div class="panel">
+          <h2 data-t="partner">Partner mode</h2>
+          <label class="inline"><input type="checkbox" id="shareOn"> <span data-t="shareOn">Share with my partner</span></label>
+          <p class="note" data-t="shareNote">Off by default. Choose what is shared, and turn it off at any time.</p>
+          <div id="shareOpts">
+            <label class="inline"><input type="checkbox" id="sharePhase" checked> <span data-t="sharePhase">Current phase</span></label>
+            <label class="inline"><input type="checkbox" id="shareNext" checked> <span data-t="shareNext">Next period date</span></label>
+            <label class="inline"><input type="checkbox" id="shareTips" checked> <span data-t="shareTips">Support tips</span></label>
+            <label for="partnerName" data-t="partnerName">Partner's name</label>
+            <input id="partnerName" maxlength="60">
+          </div>
+          <button id="saveShare" data-t="saveShare">Save sharing settings</button>
+          <p class="msg" id="shareMsg"></p>
+          <div id="shareCode" class="result"></div>
+        </div>
+        <div class="panel">
+          <h2 data-t="partnerSees">What your partner sees</h2>
+          <div id="partnerView"></div>
+        </div>
+      </div>
+    </section>
+
+    <!-- CONTACTS -->
+    <section class="page" id="page-contacts">
+      <div class="grid">
+        <div class="panel">
+          <h2 data-t="emergency">Emergency numbers in Nepal</h2>
+          <ul class="list contacts" id="emergencyList"></ul>
+          <p class="note" data-t="numbersNote">Always confirm numbers with local services.</p>
+        </div>
+        <div class="panel">
+          <h2 data-t="myContacts">My health posts and FCHVs</h2>
+          <p class="muted" data-t="myContactsHelp">Save your nearest health post and your female community health volunteer (FCHV) so they are always one tap away.</p>
+          <label for="cName" data-t="cName">Name</label>
+          <input id="cName" maxlength="80">
+          <label for="cType" data-t="cType">Type</label>
+          <select id="cType">
+            <option value="Health post">Health post</option>
+            <option value="FCHV">FCHV</option>
+            <option value="Hospital">Hospital</option>
+            <option value="Doctor">Doctor</option>
+          </select>
+          <label for="cPhone" data-t="cPhone">Phone</label>
+          <input id="cPhone" type="tel" maxlength="20">
+          <label for="cPlace" data-t="cPlace">Area</label>
+          <input id="cPlace" maxlength="80">
+          <button id="addContact" data-t="addContact">Add contact</button>
+          <p class="msg" id="contactMsg"></p>
+          <input id="cSearch" placeholder="Search" class="search">
+          <ul class="list contacts" id="myContacts"></ul>
+        </div>
+      </div>
+    </section>
+
+    <!-- PROFILE -->
+    <section class="page" id="page-profile">
+      <div class="grid">
+        <div class="panel">
+          <h2 data-t="profile">Profile</h2>
+          <label for="pName" data-t="name">Name</label>
+          <input id="pName" maxlength="60">
+          <label for="pAge" data-t="age">Age</label>
+          <input id="pAge" type="number" min="10" max="60">
+          <label for="pCycle" data-t="usualCycle">Usual cycle length (days)</label>
+          <input id="pCycle" type="number" min="21" max="45" value="28">
+          <button id="saveProfile" data-t="saveProfile">Save profile</button>
+          <p class="msg" id="profileMsg"></p>
+          <p class="muted" id="roleLine"></p>
+        </div>
+        <div class="panel">
+          <h2 data-t="privacy">Privacy and data</h2>
+          <p class="muted" data-t="privacyText">Your data belongs to you. Each account can see only its own cycle, pregnancy, reminder and contact data.</p>
+          <button class="secondary" id="exportData" data-t="exportData">Download my data</button>
+          <button class="danger" id="deleteData" data-t="deleteData">Delete all my data</button>
+          <p class="msg" id="dataMsg"></p>
+        </div>
+      </div>
+    </section>
+
+    <p class="footer" data-t="disclaimer">Ivy Flow gives estimates only and is not medical advice. Please see a health worker for medical concerns.</p>
+  </main>
+</div>
+
+<script src="js/bs-calendar.js"></script>
+<script src="js/content.js"></script>
+<script src="js/i18n.js"></script>
+<script src="js/app.js"></script>
+</body>
+</html>
