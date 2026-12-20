@@ -177,3 +177,5 @@ input:focus, select:focus, textarea:focus { outline:none; border-color:var(--acc
   .top-actions { width:100%; justify-content:flex-end; }
   .cal .d { width:38px; height:38px; font-size:13px; }
 }
+body.loading .auth-card { visibility:hidden; }
+body.loading::after { content:"🌸 Loading…"; position:fixed; inset:0; display:grid; place-items:center; color:var(--accent); font-weight:700; font-size:18px; }

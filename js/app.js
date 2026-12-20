@@ -1,7 +1,7 @@
 // Ivy Flow web application.
-// Data is kept in the browser (localStorage), separated per account.
-// The storage functions at the top are the only place that reads or writes data,
-// so they can be replaced with Firebase Authentication and Cloud Firestore later.
+// Accounts use Firebase Authentication; health data, the forum and Partner Mode
+// snapshots are stored in Cloud Firestore (see js/cloud.js and firestore.rules).
+// Only the language and calendar settings are kept in the browser (localStorage).
 
 const DAY = 86400000;
 const $ = id => document.getElementById(id);
@@ -28,16 +28,8 @@ function pretty(d) {
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 
 // ---------- Accounts ----------
-async function hashPassword(password, salt) {
-  const text = salt + ':' + password;
-  if (window.crypto && crypto.subtle) {
-    const buf = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(text));
-    return [...new Uint8Array(buf)].map(b => b.toString(16).padStart(2, '0')).join('');
-  }
-  let h = 0; for (const c of text) h = (h * 31 + c.charCodeAt(0)) | 0; return 'x' + h;
-}
-const users = () => store.get('ivyflow.users', {});
-let me = null;     // { email, name, role }
+let cloud = null;  // Firebase helpers, loaded at start-up
+let me = null;     // { uid, email, name, role }
 let data = null;   // this user's data
 
 function blankData(name) {
@@ -48,30 +40,25 @@ function blankData(name) {
     profile: { name: name || '', age: '', cycle: 28 }
   };
 }
-const dataKey = () => 'ivyflow.user.' + me.email;
-function saveData() { store.set(dataKey(), data); updateShareSnapshot(); }
+let saveTimer = null;
+function saveData() {
+  updateShareSnapshot();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(() => {
+    if (me && data) cloud.saveUser(me.uid, { name: me.name, email: me.email, data, updated: Date.now() })
+      .catch(() => showSync('Could not save. Please check your internet connection.'));
+  }, 300);
+}
+function showSync(text) { const el = $('syncMsg'); if (el) { el.textContent = text; el.hidden = !text; } }
 
-async function register(name, email, password) {
-  const all = users();
-  if (all[email]) throw new Error('An account with this email already exists.');
-  const salt = Math.random().toString(36).slice(2);
-  const role = Object.keys(all).length === 0 ? 'admin' : 'user';
-  all[email] = { name: name || email.split('@')[0], salt, hash: await hashPassword(password, salt), role, created: Date.now() };
-  store.set('ivyflow.users', all);
-  store.set('ivyflow.user.' + email, blankData(name));
-}
-async function login(email, password) {
-  const u = users()[email];
-  if (!u || u.hash !== await hashPassword(password, u.salt)) throw new Error('Email or password is incorrect.');
-  store.set('ivyflow.session', email);
-}
-function startSession() {
-  const email = store.get('ivyflow.session', null);
-  const u = email && users()[email];
-  if (!u) return false;
-  me = { email, name: u.name, role: u.role };
-  data = Object.assign(blankData(u.name), store.get('ivyflow.user.' + email, {}));
-  return true;
+async function startSession(user) {
+  if (regPromise) { await regPromise.catch(() => {}); regPromise = null; } // let sign-up finish claiming the admin role
+  const saved = await cloud.loadUser(user.uid);
+  const name = (saved && saved.name) || pendingName || user.email.split('@')[0];
+  pendingName = '';
+  me = { uid: user.uid, email: user.email, name, role: (await cloud.isAdmin(user.uid)) ? 'admin' : 'user' };
+  data = Object.assign(blankData(name), saved ? saved.data : {});
+  if (!saved) await cloud.saveUser(me.uid, { name, email: me.email, data, updated: Date.now() });
 }
 
 // ---------- Cycle predictions (Section 2.4 of the report) ----------
@@ -287,22 +274,20 @@ function openArticle(a) {
 }
 
 // ---------- Forum with admin moderation ----------
-const forum = () => store.get('ivyflow.forum', []);
-const saveForum = f => store.set('ivyflow.forum', f);
+let forumCache = [], forumUnsub = null;
+const forum = () => forumCache;
 $('addPost').onclick = () => {
   const title = $('postTitle').value.trim(), body = $('postBody').value.trim();
   if (!title || !body) return $('forumMsg').textContent = 'Please write a title and a message.';
-  const f = forum();
-  f.unshift({ id: Date.now().toString(36), title, body, email: me.email, author: $('postAnon').checked ? 'Anonymous' : me.name, created: Date.now(), replies: [], reports: [], hidden: false });
-  saveForum(f);
+  cloud.addPost({ title, body, uid: me.uid, author: $('postAnon').checked ? 'Anonymous' : me.name, created: Date.now(), replies: [], reports: [], hidden: false })
+    .catch(() => $('forumMsg').textContent = 'Could not post. Please check your internet connection.');
   $('postTitle').value = ''; $('postBody').value = ''; $('postAnon').checked = false;
   $('forumMsg').textContent = 'Posted.';
-  renderForum();
 };
 function renderForum() {
   const box = $('posts'); box.innerHTML = '';
   const isAdmin = me.role === 'admin';
-  const f = forum().filter(p => !p.hidden || isAdmin || p.email === me.email);
+  const f = forum().filter(p => !p.hidden || isAdmin || p.uid === me.uid);
   if (!f.length) { box.innerHTML = '<div class="panel muted">No posts yet. Start the conversation.</div>'; return; }
   f.forEach(p => {
     const el = document.createElement('div'); el.className = 'post' + (p.hidden ? ' hidden-post' : '');
@@ -317,15 +302,14 @@ function renderForum() {
     const addBtn = (text, cls, fn) => { const b = document.createElement('button'); b.textContent = text; b.className = cls; b.onclick = fn; acts.appendChild(b); };
     el.querySelector('.rep').onclick = () => {
       const txt = el.querySelector('.replyIn').value.trim(); if (!txt) return;
-      updatePost(p.id, x => x.replies.push({ author: me.name, body: txt, created: Date.now() }));
+      cloud.addReply(p.id, { author: me.name, body: txt, created: Date.now() });
     };
-    if (p.email !== me.email && !p.reports.includes(me.email)) addBtn('Report', 'secondary', () => updatePost(p.id, x => x.reports.push(me.email)));
-    if (isAdmin) addBtn(p.hidden ? 'Unhide' : 'Hide', 'secondary', () => updatePost(p.id, x => { x.hidden = !x.hidden; x.reports = []; }));
-    if (isAdmin || p.email === me.email) addBtn('Delete', 'danger', () => { saveForum(forum().filter(x => x.id !== p.id)); renderForum(); });
+    if (p.uid !== me.uid && !p.reports.includes(me.uid)) addBtn('Report', 'secondary', () => cloud.report(p.id, me.uid));
+    if (isAdmin) addBtn(p.hidden ? 'Unhide' : 'Hide', 'secondary', () => cloud.setHidden(p.id, !p.hidden));
+    if (isAdmin || p.uid === me.uid) addBtn('Delete', 'danger', () => cloud.deletePost(p.id));
     box.appendChild(el);
   });
 }
-function updatePost(id, change) { const f = forum(); const p = f.find(x => x.id === id); if (p) change(p); saveForum(f); renderForum(); }
 
 // ---------- Reminders (browser notifications) ----------
 $('saveRem').onclick = async () => {
@@ -406,7 +390,8 @@ function buildSnapshot() {
 }
 function updateShareSnapshot() {
   if (!data || !data.share.code) return;
-  store.set('ivyflow.share.' + data.share.code, data.share.on ? buildSnapshot() : { on: false });
+  const snap = data.share.on ? buildSnapshot() : { on: false };
+  cloud.saveShare(data.share.code, { ...snap, uid: me.uid }).catch(() => {});
 }
 $('saveShare').onclick = () => {
   const s = data.share;
@@ -423,7 +408,7 @@ function renderPartner() {
   $('shareOpts').style.opacity = s.on ? 1 : .5;
   const link = location.href.split('?')[0].split('#')[0] + '?partner=' + s.code;
   $('shareCode').innerHTML = s.on && s.code
-    ? `Share this link with ${esc(s.name || 'your partner')}:<br><a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a><br><span class="muted">In this version the link works in the same browser. Online sharing will use the Firebase version.</span>`
+    ? `Share this link with ${esc(s.name || 'your partner')}:<br><a href="${esc(link)}" target="_blank" rel="noopener">${esc(link)}</a><br><span class="muted">Your partner can open this link on any device. It only shows what you chose above.</span>`
     : '';
   $('partnerView').innerHTML = partnerHtml(buildSnapshot());
 }
@@ -460,7 +445,7 @@ $('saveProfile').onclick = () => {
   const cyc = parseInt($('pCycle').value, 10);
   if (!(cyc >= 21 && cyc <= 45)) return $('profileMsg').textContent = 'Usual cycle length must be 21 to 45 days.';
   data.profile = { name: $('pName').value.trim() || me.name, age: $('pAge').value, cycle: cyc };
-  const all = users(); all[me.email].name = data.profile.name; store.set('ivyflow.users', all); me.name = data.profile.name;
+  me.name = data.profile.name;
   saveData(); $('profileMsg').textContent = 'Profile saved.'; renderAll();
 };
 function renderProfile() {
@@ -475,7 +460,7 @@ let delArmed = false;
 $('deleteData').onclick = () => {
   if (!delArmed) { delArmed = true; $('dataMsg').textContent = 'Press again to permanently delete all your data.'; setTimeout(() => { delArmed = false; $('dataMsg').textContent = ''; }, 5000); return; }
   delArmed = false;
-  if (data.share.code) store.del('ivyflow.share.' + data.share.code);
+  if (data.share.code) cloud.deleteShare(data.share.code).catch(() => {});
   data = blankData(me.name); saveData(); $('dataMsg').textContent = 'All your data was deleted.'; renderAll();
 };
 
@@ -508,13 +493,15 @@ $('authForm').onsubmit = async e => {
   const email = $('authEmail').value.trim().toLowerCase(), pass = $('authPass').value;
   try {
     if (pass.length < 6) throw new Error('Password must be at least 6 characters.');
-    if (registering) await register($('authName').value.trim(), email, pass);
-    await login(email, pass);
-    $('authPass').value = '';
-    enterApp();
+    $('authSubmit').disabled = true;
+    if (registering) { pendingName = $('authName').value.trim(); regPromise = cloud.register(email, pass); await regPromise; }
+    else await cloud.login(email, pass);
+    $('authPass').value = '';  // onAuth (below) opens the app
   } catch (err) { $('authMsg').textContent = err.message; }
+  $('authSubmit').disabled = false;
 };
-$('logout').onclick = () => { store.del('ivyflow.session'); me = null; data = null; $('app').hidden = true; $('auth').hidden = false; };
+let pendingName = '', regPromise = null;
+$('logout').onclick = () => cloud.logout();
 
 function renderAll() {
   $('hello').textContent = (lang === 'ne' ? 'नमस्ते, ' : 'Hello, ') + (data.profile.name || me.name);
@@ -525,19 +512,37 @@ function renderAll() {
   renderHome(); renderHistory(); renderPregnancy(); renderArticles(); renderForum(); renderReminders(); renderPartner(); renderContacts(); renderProfile();
 }
 function enterApp() {
-  if (!startSession()) return;
   $('auth').hidden = true; $('app').hidden = false;
+  if (forumUnsub) forumUnsub();
+  forumUnsub = cloud.watchForum(list => { forumCache = list; if (data) renderForum(); });
   refreshToggles(); renderAll(); checkReminders(); showPage('home');
 }
 
-// ---------- Partner link (read-only view, no login) ----------
-const partnerCode = new URLSearchParams(location.search).get('partner');
-if (partnerCode) {
-  const snap = store.get('ivyflow.share.' + partnerCode.toUpperCase(), null);
-  document.body.innerHTML = `<div class="auth"><div class="auth-card"><h1>Ivy Flow</h1>
-    <p class="muted">${snap && snap.on ? 'Shared by ' + esc(snap.owner) : 'Partner view'}</p>${partnerHtml(snap)}
-    <p class="note">This view is read-only. The person sharing can turn it off at any time.</p></div></div>`;
-} else {
-  refreshToggles();
-  if (startSession()) enterApp();
+// ---------- Start-up ----------
+function leaveApp() {
+  if (forumUnsub) { forumUnsub(); forumUnsub = null; }
+  me = null; data = null; forumCache = [];
+  $('app').hidden = true; $('auth').hidden = false;
 }
+async function boot() {
+  try { cloud = (await import('./cloud.js')).cloud; }
+  catch (e) { document.body.classList.remove('loading'); $('authMsg').textContent = 'Could not connect. Please check your internet connection and reload.'; return; }
+  const partnerCode = new URLSearchParams(location.search).get('partner');
+  if (partnerCode) {
+    let snap = null;
+    try { snap = await cloud.loadShare(partnerCode.toUpperCase()); } catch (e) {}
+    document.body.classList.remove('loading');
+    document.body.innerHTML = `<div class="auth"><div class="auth-card"><h1>Ivy Flow</h1>
+      <p class="muted">${snap && snap.on ? 'Shared by ' + esc(snap.owner) : 'Partner view'}</p>${partnerHtml(snap)}
+      <p class="note">This view is read-only. The person sharing can turn it off at any time.</p></div></div>`;
+    return;
+  }
+  refreshToggles();
+  cloud.onAuth(async user => {
+    document.body.classList.remove('loading');
+    if (!user) return leaveApp();
+    try { await startSession(user); enterApp(); }
+    catch (e) { $('authMsg').textContent = 'Could not load your data. Please check your internet connection.'; }
+  });
+}
+boot();

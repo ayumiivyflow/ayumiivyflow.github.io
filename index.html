@@ -9,13 +9,13 @@
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
 </head>
-<body>
+<body class="loading">
 
 <!-- SIGN IN / REGISTER -->
 <div id="auth" class="auth">
   <div class="auth-card">
     <h1>Ivy Flow</h1>
-    <p class="muted" data-t="tagline">Menstrual and reproductive health, in your browser.</p>
+    <p class="muted" data-t="tagline">Your gentle companion for menstrual and reproductive health.</p>
     <div class="seg">
       <button id="tabLogin" class="on" data-t="signIn">Sign in</button>
       <button id="tabRegister" data-t="register">Register</button>
@@ -32,7 +32,7 @@
       <button type="submit" id="authSubmit" data-t="signIn">Sign in</button>
       <p class="msg" id="authMsg"></p>
     </form>
-    <p class="note" data-t="authNote">Accounts and data are stored only in this browser in this version. The first account created becomes the forum admin.</p>
+    <p class="note" data-t="authNote">Your account is protected with Firebase, and your data is private to you. You can sign in from any device.</p>
     <button class="link" id="langToggleAuth">नेपाली</button>
   </div>
 </div>
@@ -55,6 +55,7 @@
   </aside>
 
   <main>
+    <p class="alert" id="syncMsg" hidden></p>
     <header class="top">
       <button class="menu" id="menuBtn" aria-label="Menu">&#9776;</button>
       <div><b id="hello"></b><div class="muted" id="todayLine"></div></div>
@@ -159,7 +160,7 @@
         <label class="inline"><input type="checkbox" id="postAnon"> <span data-t="anon">Post anonymously</span></label>
         <button id="addPost" data-t="post">Post</button>
         <p class="msg" id="forumMsg"></p>
-        <p class="note" data-t="forumNote">Be kind. Posts that are reported are reviewed by the admin. Forum posts in this version are stored in this browser only.</p>
+        <p class="note" data-t="forumNote">Be kind. Posts that are reported are reviewed by the admin.</p>
       </div>
       <div id="posts"></div>
     </section>

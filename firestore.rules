@@ -1,0 +1,41 @@
+rules_version = '2';
+// Security rules for Ivy Flow (Cloud Firestore).
+service cloud.firestore {
+  match /databases/{database}/documents {
+    function signedIn() { return request.auth != null; }
+    function isAdmin() {
+      return signedIn() && exists(/databases/$(database)/documents/meta/admin)
+        && get(/databases/$(database)/documents/meta/admin).data.uid == request.auth.uid;
+    }
+
+    // Each user's own health data: only that user can read or write it.
+    match /users/{uid} {
+      allow read, write: if signedIn() && request.auth.uid == uid;
+    }
+
+    // The first account to sign up claims the forum admin role. It can never be changed from the app.
+    match /meta/admin {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+    }
+
+    // Community forum.
+    match /forum/{postId} {
+      allow read: if signedIn();
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.title is string && request.resource.data.title.size() <= 120
+        && request.resource.data.body is string && request.resource.data.body.size() <= 2000;
+      // Anyone signed in can add replies or reports; only the admin can hide posts.
+      allow update: if isAdmin() || (signedIn()
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['replies', 'reports']));
+      allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
+    }
+
+    // Partner Mode snapshots: readable by anyone with the code, written only by the owner.
+    match /shares/{code} {
+      allow read: if true;
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid;
+      allow update, delete: if signedIn() && resource.data.uid == request.auth.uid;
+    }
+  }
+}
