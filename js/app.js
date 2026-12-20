@@ -332,7 +332,7 @@ $('saveRem').onclick = async () => {
   data.reminders.period = $('remPeriod').checked;
   data.reminders.periodDays = Math.min(7, Math.max(1, parseInt($('remPeriodDays').value, 10) || 2));
   data.reminders.fertile = $('remFertile').checked;
-  saveData();
+  saveData(); renderReminders();
   let msg = 'Reminders saved.';
   if ((data.reminders.period || data.reminders.fertile) && 'Notification' in window && Notification.permission === 'default') {
     const perm = await Notification.requestPermission();
@@ -350,7 +350,13 @@ function renderReminders() {
   $('remPeriod').checked = data.reminders.period; $('remPeriodDays').value = data.reminders.periodDays; $('remFertile').checked = data.reminders.fertile;
   const ul = $('remList'); ul.innerHTML = '';
   const list = dueReminders();
-  if (!list.length) { ul.innerHTML = '<li class="muted">No reminders set, or no period logged yet.</li>'; return; }
+  if (!list.length) {
+    const p = predictions();
+    const msg = !p ? 'Log a period to get reminders.'
+      : today() >= p.nextStart ? 'Your predicted period date has passed. Log your latest period to get new reminders.'
+      : 'No reminders are turned on.';
+    ul.innerHTML = `<li class="muted">${msg}</li>`; return;
+  }
   list.forEach(r => { const li = document.createElement('li'); li.innerHTML = `<span><b>${esc(pretty(r.when))}</b><br><span class="muted">${esc(r.text)}</span></span>`; ul.appendChild(li); });
 }
 function checkReminders() {
