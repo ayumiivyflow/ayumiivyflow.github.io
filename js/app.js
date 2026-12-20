@@ -114,13 +114,15 @@ function renderHome() {
   }
   if (!p) {
     ['avgCycle', 'nextPeriod', 'ovulation', 'fertile'].forEach(id => $(id).textContent = '-');
-    $('predNote').textContent = 'Log at least one period to see predictions.';
+    $('predNote').textContent = lang === 'ne' ? 'अनुमान हेर्न कम्तीमा एक महिनावारी दर्ता गर्नुहोस्।' : 'Log at least one period to see predictions.';
   } else {
     $('avgCycle').textContent = p.avg + ' days';
     $('nextPeriod').textContent = pretty(p.nextStart);
     $('ovulation').textContent = pretty(p.ovu);
     $('fertile').textContent = pretty(p.fertileStart) + ' – ' + pretty(p.fertileEnd);
-    $('predNote').textContent = p.count
+    $('predNote').textContent = lang === 'ne'
+      ? (p.count ? `तपाईंले दर्ता गरेका ${toNepaliDigits(p.count)} चक्रमा आधारित। यी अनुमान मात्र हुन्, चिकित्सकीय सल्लाह होइनन्।` : `एउटा मात्र महिनावारी दर्ता भएकाले तपाईंको सामान्य ${toNepaliDigits(p.avg)} दिनको चक्र प्रयोग गरिएको छ।`)
+      : p.count
       ? `Based on ${p.count} cycle(s) you logged. Predictions are estimates, not medical advice.`
       : `Only one period logged, so your usual cycle of ${p.avg} days is used. Log more periods for a better estimate.`;
   }
@@ -156,7 +158,7 @@ function renderCalendar() {
   }
   $('monthLabel').textContent = label;
   $('bsNote').hidden = !bsNote;
-  $('bsNote').textContent = 'Bikram Sambat dates are converted with a built-in table that should be checked against an official Nepali calendar.';
+  $('bsNote').textContent = lang === 'ne' ? 'बिक्रम संवत् मिति भित्री तालिकाबाट रूपान्तरण गरिएको हो।' : 'Bikram Sambat dates are converted with a built-in conversion table.';
   for (let i = 0; i < days[0].getDay(); i++) cal.appendChild(document.createElement('div'));
   const tk = fmt(today());
   days.forEach((d, i) => {
