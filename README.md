@@ -16,7 +16,7 @@ Ivy Flow is a web application for menstrual and reproductive health management, 
 
 ## Running it
 
-Visit the hosted version: https://ayumipraisedmedia-coder.github.io/ivy-flow/
+Visit the hosted version: https://ayumiivyflow.github.io/
 
 To run it locally, serve the folder with any static web server (for example `python3 -m http.server`) and open `http://localhost:8000`. An internet connection is needed because the app uses Firebase.
 
