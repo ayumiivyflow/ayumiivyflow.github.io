@@ -116,7 +116,7 @@ function renderHome() {
     ['avgCycle', 'nextPeriod', 'ovulation', 'fertile'].forEach(id => $(id).textContent = '-');
     $('predNote').textContent = lang === 'ne' ? 'अनुमान हेर्न कम्तीमा एक महिनावारी दर्ता गर्नुहोस्।' : 'Log at least one period to see predictions.';
   } else {
-    $('avgCycle').textContent = p.avg + ' days';
+    $('avgCycle').textContent = lang === 'ne' ? toNepaliDigits(p.avg) + ' दिन' : p.avg + ' days';
     $('nextPeriod').textContent = pretty(p.nextStart);
     $('ovulation').textContent = pretty(p.ovu);
     $('fertile').textContent = pretty(p.fertileStart) + ' – ' + pretty(p.fertileEnd);
@@ -126,6 +126,7 @@ function renderHome() {
       ? `Based on ${p.count} cycle(s) you logged. Predictions are estimates, not medical advice.`
       : `Only one period logged, so your usual cycle of ${p.avg} days is used. Log more periods for a better estimate.`;
   }
+  renderHero();
   renderCalendar();
 }
 function renderCalendar() {
@@ -372,6 +373,33 @@ function phaseInfo() {
   else if (t > p.fertileEnd && daysBetween(t, p.nextStart) <= 7) key = 'premenstrual';
   const day = Math.max(1, daysBetween(p.lastStart, t) + 1);
   return { key, day, pct: Math.min(100, Math.round(day / p.avg * 100)), p };
+}
+const SELF_TIPS = {
+  period: 'Rest when you can, drink water and use a warm compress for cramps.',
+  follicular: 'Energy often rises after a period. A good time for exercise and plans.',
+  fertile: 'Pregnancy is most likely now. Use contraception if you are not planning a pregnancy.',
+  premenstrual: 'You may feel more tired or emotional. Sleep, light exercise and less salt can help.'
+};
+const PHASE_NE = { period: 'महिनावारी', follicular: 'फोलिकुलर चरण', fertile: 'उर्वर समय', premenstrual: 'महिनावारी अघि' };
+function renderHero() {
+  const ph = phaseInfo(), ne = lang === 'ne', n = v => ne ? toNepaliDigits(v) : v;
+  $('hero').hidden = !ph;
+  if (!ph) return;
+  if (ph.stale) {
+    $('heroRing').style.setProperty('--p', '100%');
+    $('heroDay').textContent = '!';
+    $('heroPhase').textContent = ne ? 'महिनावारी ढिलो भएको हुन सक्छ' : 'Your period may be late';
+    $('heroCount').textContent = ne ? `अनुमानित मिति: ${pretty(ph.p.nextStart)}` : `It was expected on ${pretty(ph.p.nextStart)}.`;
+    $('heroTip').textContent = ne ? 'सुरु भएपछि दर्ता गर्नुहोस्।' : 'Log it when it starts so your predictions stay accurate.';
+    return;
+  }
+  const left = daysBetween(today(), ph.p.nextStart);
+  $('heroRing').style.setProperty('--p', ph.pct + '%');
+  $('heroDay').textContent = ne ? `दिन ${n(ph.day)}` : `Day ${ph.day}`;
+  $('heroPhase').textContent = ne ? PHASE_NE[ph.key] : PHASES[ph.key].name;
+  $('heroCount').textContent = ne ? `अर्को महिनावारी ${n(left)} दिनमा` : `Next period in ${left} day${left === 1 ? '' : 's'}`;
+  $('heroTip').textContent = ne ? '' : SELF_TIPS[ph.key];
+  $('heroTip').hidden = ne;
 }
 function partnerHtml(snap) {
   if (!snap || !snap.on) return '<p class="muted">Sharing is turned off. Your partner sees nothing.</p>';

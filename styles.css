@@ -182,3 +182,14 @@ body.loading::after { content:"🌸 Loading…"; position:fixed; inset:0; displa
 
 /* Larger touch targets on phones (usability review) */
 @media (max-width: 760px) { button, .top-actions button { min-height: 44px; } }
+
+/* Home summary card */
+.hero { display:flex; align-items:center; gap:22px; background:linear-gradient(135deg,rgba(255,225,236,.9),rgba(241,230,255,.9)); }
+.ring.big { width:112px; height:112px; }
+.ring.big span { width:90px; height:90px; font-size:17px; }
+.hero-phase { font-family:"Playfair Display",Georgia,serif; font-size:24px; font-weight:700; color:var(--ink); }
+.hero-count { font-size:16px; font-weight:700; color:var(--accent); margin-top:2px; }
+.hero .muted { margin:6px 0 0; max-width:560px; }
+.stat { transition:transform .15s; }
+.stat:hover { transform:translateY(-2px); }
+@media (max-width: 560px) { .hero { gap:14px; } .ring.big { width:88px; height:88px; } .ring.big span { width:70px; height:70px; font-size:14px; } .hero-phase { font-size:20px; } }
