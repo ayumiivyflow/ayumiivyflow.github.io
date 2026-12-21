@@ -31,6 +31,14 @@ service cloud.firestore {
       allow delete: if isAdmin() || (signedIn() && resource.data.uid == request.auth.uid);
     }
 
+    // In-app feedback: anyone signed in can send it; only the admin can read it.
+    match /feedback/{id} {
+      allow create: if signedIn() && request.resource.data.uid == request.auth.uid
+        && request.resource.data.rating is int && request.resource.data.rating >= 1 && request.resource.data.rating <= 5
+        && request.resource.data.text is string && request.resource.data.text.size() <= 1000;
+      allow read, delete: if isAdmin();
+    }
+
     // Partner Mode snapshots: readable by anyone with the code, written only by the owner.
     match /shares/{code} {
       allow read: if true;

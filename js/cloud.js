@@ -3,7 +3,7 @@
 import { initializeApp } from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-app.js';
 import { getAuth, createUserWithEmailAndPassword, signInWithEmailAndPassword, signOut, onAuthStateChanged }
   from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-auth.js';
-import { getFirestore, doc, getDoc, setDoc, deleteDoc, collection, addDoc, updateDoc, onSnapshot, query, orderBy, arrayUnion }
+import { initializeFirestore, persistentLocalCache, persistentMultipleTabManager, doc, getDoc, setDoc, deleteDoc, collection, addDoc, updateDoc, onSnapshot, query, orderBy, arrayUnion }
   from 'https://www.gstatic.com/firebasejs/11.0.2/firebase-firestore.js';
 
 const app = initializeApp({
@@ -15,7 +15,8 @@ const app = initializeApp({
   appId: '1:49481346210:web:a0b38b34eacbdb264f7bfb'
 });
 const auth = getAuth(app);
-const db = getFirestore(app);
+// Keep a copy of the user's data on the device so the app also works offline.
+const db = initializeFirestore(app, { localCache: persistentLocalCache({ tabManager: persistentMultipleTabManager() }) });
 const clean = v => JSON.parse(JSON.stringify(v)); // Firestore rejects undefined values
 
 const MESSAGES = {
@@ -63,6 +64,13 @@ export const cloud = {
   report(id, uid) { return updateDoc(doc(db, 'forum', id), { reports: arrayUnion(uid) }); },
   setHidden(id, hidden) { return updateDoc(doc(db, 'forum', id), { hidden, reports: [] }); },
   deletePost(id) { return deleteDoc(doc(db, 'forum', id)); },
+
+  // Feedback
+  sendFeedback(fb) { return addDoc(collection(db, 'feedback'), clean(fb)); },
+  watchFeedback(cb) {
+    return onSnapshot(query(collection(db, 'feedback'), orderBy('created', 'desc')),
+      snap => cb(snap.docs.map(d => ({ id: d.id, ...d.data() }))), () => cb(null));
+  },
 
   // Partner Mode
   saveShare(code, value) { return setDoc(doc(db, 'shares', code), clean(value)); },

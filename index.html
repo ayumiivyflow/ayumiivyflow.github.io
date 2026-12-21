@@ -8,6 +8,12 @@
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link href="https://fonts.googleapis.com/css2?family=Nunito:wght@400;600;700;800&family=Playfair+Display:ital,wght@0,700;1,700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="styles.css">
+<link rel="manifest" href="manifest.webmanifest">
+<meta name="theme-color" content="#d4588a">
+<link rel="icon" href="icons/icon-192.png">
+<link rel="apple-touch-icon" href="icons/icon-192.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Ivy Flow">
 </head>
 <body class="loading">
 
@@ -44,6 +50,7 @@
     <nav id="nav">
       <button data-page="home" class="on" data-t="home">Home</button>
       <button data-page="log" data-t="logPeriod">Log period</button>
+      <button data-page="notes" data-t="notes">Daily notes</button>
       <button data-page="pregnancy" data-t="pregnancy">Pregnancy</button>
       <button data-page="articles" data-t="articles">Articles</button>
       <button data-page="forum" data-t="forum">Forum</button>
@@ -60,6 +67,7 @@
       <button class="menu" id="menuBtn" aria-label="Menu">&#9776;</button>
       <div><b id="hello"></b><div class="muted" id="todayLine"></div></div>
       <div class="top-actions">
+        <button class="chip" id="installBtn" hidden data-t="install">Install app</button>
         <button class="chip" id="langToggle">नेपाली</button>
         <button class="chip" id="calToggle">BS</button>
         <button class="chip" id="logout" data-t="logout">Log out</button>
@@ -122,6 +130,35 @@
           <h2 data-t="history">Cycle history</h2>
           <ul class="list" id="history"></ul>
         </div>
+      </div>
+    </section>
+
+    <!-- DAILY NOTES -->
+    <section class="page" id="page-notes">
+      <div class="grid">
+        <div class="panel">
+          <h2 data-t="notesTitle">How are you today?</h2>
+          <label for="noteDate" data-t="noteDate">Date</label>
+          <input type="date" id="noteDate">
+          <label data-t="mood">Mood</label>
+          <div class="moods" id="moodBox"></div>
+          <label data-t="symptoms">Symptoms</label>
+          <div class="checks" id="dailySymptoms"></div>
+          <label for="noteText" data-t="noteText">Notes (optional)</label>
+          <textarea id="noteText" rows="2" maxlength="500"></textarea>
+          <button id="saveNote" data-t="saveNote">Save today's note</button>
+          <p class="msg" id="noteMsg"></p>
+        </div>
+        <div class="panel">
+          <h2 data-t="moodChart">Mood over the last 30 days</h2>
+          <div id="moodChart"></div>
+          <h3 data-t="symptomChart">Most common symptoms (last 90 days)</h3>
+          <div id="symptomChart"></div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2 data-t="recentNotes">Recent notes</h2>
+        <ul class="list" id="noteList"></ul>
       </div>
     </section>
 
@@ -269,6 +306,22 @@
           <button class="danger" id="deleteData" data-t="deleteData">Delete all my data</button>
           <p class="msg" id="dataMsg"></p>
         </div>
+      </div>
+      <div class="panel" id="feedbackPanel">
+        <h2 data-t="feedback">Send feedback</h2>
+        <p class="muted" data-t="feedbackHelp">Your feedback helps improve Ivy Flow. It takes less than a minute.</p>
+        <label data-t="fbRating">How easy is Ivy Flow to use?</label>
+        <div class="stars" id="fbStars"></div>
+        <label data-t="fbUseful">Which feature is most useful to you?</label>
+        <select id="fbFeature">
+          <option value="">-</option><option>Cycle predictions and calendar</option><option>Daily notes</option><option>Pregnancy tracker</option>
+          <option>Articles</option><option>Forum</option><option>Reminders</option><option>Partner mode</option><option>Health contacts</option><option>Nepali calendar</option>
+        </select>
+        <label for="fbText" data-t="fbText">What should be improved?</label>
+        <textarea id="fbText" rows="3" maxlength="1000"></textarea>
+        <button id="sendFeedback" data-t="sendFeedback">Send feedback</button>
+        <p class="msg" id="fbMsg"></p>
+        <div id="fbAdmin" hidden></div>
       </div>
     </section>
 

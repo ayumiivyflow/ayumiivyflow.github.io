@@ -193,3 +193,28 @@ body.loading::after { content:"🌸 Loading…"; position:fixed; inset:0; displa
 .stat { transition:transform .15s; }
 .stat:hover { transform:translateY(-2px); }
 @media (max-width: 560px) { .hero { gap:14px; } .ring.big { width:88px; height:88px; } .ring.big span { width:70px; height:70px; font-size:14px; } .hero-phase { font-size:20px; } }
+
+/* Daily notes */
+.moods { display:grid; grid-template-columns:repeat(5,1fr); gap:8px; }
+.moods .mood { margin:0; padding:8px 4px; background:#fff; color:var(--ink); border:1.5px solid var(--line); border-radius:16px; box-shadow:none; display:flex; flex-direction:column; align-items:center; gap:2px; }
+.moods .mood span { font-size:26px; line-height:1; }
+.moods .mood small { font-size:11px; color:var(--muted); font-weight:600; }
+.moods .mood.on { background:linear-gradient(135deg,#ffe1ec,#f1e6ff); border-color:var(--accent-2); }
+.chart { width:100%; height:auto; display:block; }
+.chart .grid-l { stroke:var(--line); stroke-width:1; }
+.chart .per-band { fill:#ffd6e5; opacity:.6; }
+.chart .mood-line { fill:none; stroke:var(--accent); stroke-width:2.5; stroke-linejoin:round; }
+.chart .mood-dot { fill:#fff; stroke:var(--accent); stroke-width:2.5; }
+.chart .axis-t { font-size:11px; fill:var(--muted); }
+.bar-row { display:grid; grid-template-columns:110px 1fr 28px; gap:10px; align-items:center; font-size:14px; margin:8px 0; }
+.bar { background:var(--soft); border-radius:999px; height:12px; overflow:hidden; }
+.bar i { display:block; height:100%; border-radius:999px; background:linear-gradient(90deg,var(--accent-2),#b9a3e3); }
+.row-btns { display:flex; gap:6px; }
+.side nav button[data-page=notes]::before { content:"📝"; }
+.alert.warn { background:#fff0e0; color:#8a4b00; }
+/* Feedback */
+.stars { display:flex; gap:4px; }
+.stars button { width:auto; margin:0; padding:2px 6px; background:none; box-shadow:none; color:#e8cfdc; font-size:32px; line-height:1; }
+.stars button.on { color:#f0a500; }
+.stars button:hover { transform:scale(1.1); }
+#fbAdmin { margin-top:16px; }

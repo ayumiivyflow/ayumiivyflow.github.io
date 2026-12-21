@@ -34,7 +34,7 @@ let data = null;   // this user's data
 
 function blankData(name) {
   return {
-    periods: [], pregnancy: null, savedArticles: [], contacts: [],
+    periods: [], daily: {}, pregnancy: null, savedArticles: [], contacts: [],
     reminders: { period: false, periodDays: 2, fertile: false, sent: {} },
     share: { on: false, phase: true, next: true, tips: true, name: '', code: '' },
     profile: { name: name || '', age: '', cycle: 28 }
@@ -69,7 +69,7 @@ function cycleStats() {
   const usable = gaps.filter(g => g >= 15 && g <= 60);
   const fallback = Number(data.profile.cycle) || 28;
   const avg = usable.length ? Math.round(usable.reduce((a, b) => a + b, 0) / usable.length) : fallback;
-  return { avg, count: usable.length };
+  return { avg, count: usable.length, gaps: usable };
 }
 function predictions() {
   const s = sortedPeriods();
@@ -80,6 +80,14 @@ function predictions() {
   const nextStart = addDays(lastStart, avg);
   const ovu = addDays(nextStart, -14);
   return { avg, count, lastStart, nextStart, ovu, fertileStart: addDays(ovu, -5), fertileEnd: addDays(ovu, 1), periodLen: last.length };
+}
+
+// Irregular cycles: the last six usable gaps differ by more than 7 days, or any falls outside 21 to 35 days.
+function irregularInfo() {
+  const g = cycleStats().gaps.slice(-6);
+  if (g.length < 2) return null;
+  const min = Math.min(...g), max = Math.max(...g), outside = g.some(x => x < 21 || x > 35);
+  return (max - min > 7 || outside) ? { min, max, outside } : null;
 }
 
 // ---------- Navigation ----------
@@ -105,12 +113,20 @@ function dueReminders() {
 }
 function renderHome() {
   const p = predictions();
-  const old = document.querySelector('#page-home .alert'); if (old) old.remove();
+  document.querySelectorAll('#page-home .alert').forEach(el => el.remove());
   const due = dueReminders().filter(r => r.when <= today());
   if (due.length) {
     const a = document.createElement('div'); a.className = 'alert';
     a.innerHTML = due.map(r => '&#128276; ' + esc(r.text)).join('<br>');
     $('page-home').prepend(a);
+  }
+  const irr = irregularInfo();
+  if (irr) {
+    const w = document.createElement('div'); w.className = 'alert warn';
+    w.innerHTML = lang === 'ne'
+      ? `&#9888;&#65039; तपाईंका पछिल्ला चक्रहरू ${toNepaliDigits(irr.min)} देखि ${toNepaliDigits(irr.max)} दिनसम्म फरक छन्। अनियमित चक्र सामान्य हुन सक्छ, तर यो जारी रहेमा स्वास्थ्यकर्मीसँग सल्लाह लिनुहोस्। अनुमान कम सही हुन सक्छन्।`
+      : `&#9888;&#65039; Your recent cycles ranged from ${irr.min} to ${irr.max} days${irr.outside ? ', and some were outside the usual 21 to 35 days' : ''}. Irregular cycles can be normal, but if this keeps happening, please talk to a health worker. Predictions may be less accurate.`;
+    $('page-home').prepend(w);
   }
   if (!p) {
     ['avgCycle', 'nextPeriod', 'ovulation', 'fertile'].forEach(id => $(id).textContent = '-');
@@ -217,6 +233,110 @@ function renderHistory() {
     li.appendChild(del); ul.appendChild(li);
   });
 }
+
+// ---------- Daily mood and symptom notes ----------
+const MOODS = [{ v: 1, e: '😢', en: 'Very low', ne: 'धेरै नराम्रो' }, { v: 2, e: '😕', en: 'Low', ne: 'नराम्रो' }, { v: 3, e: '😐', en: 'Okay', ne: 'ठिकै' },
+  { v: 4, e: '🙂', en: 'Good', ne: 'राम्रो' }, { v: 5, e: '😄', en: 'Great', ne: 'धेरै राम्रो' }];
+let pickedMood = 0;
+$('moodBox').innerHTML = MOODS.map(m => `<button type="button" class="mood" data-v="${m.v}" title="${m.en}"><span>${m.e}</span><small>${m.en}</small></button>`).join('');
+$('moodBox').onclick = e => { const b = e.target.closest('.mood'); if (!b) return; pickedMood = Number(b.dataset.v); paintMood(); };
+function paintMood() { document.querySelectorAll('#moodBox .mood').forEach(b => b.classList.toggle('on', Number(b.dataset.v) === pickedMood)); }
+$('dailySymptoms').innerHTML = SYMPTOMS.map(s => `<label><input type="checkbox" value="${esc(s)}"> ${esc(s)}</label>`).join('');
+function loadNoteForm() {
+  const d = $('noteDate').value || fmt(today()); $('noteDate').value = d;
+  const n = (data.daily || {})[d] || {};
+  pickedMood = n.mood || 0; paintMood();
+  document.querySelectorAll('#dailySymptoms input').forEach(i => i.checked = (n.symptoms || []).includes(i.value));
+  $('noteText').value = n.note || '';
+}
+$('noteDate').onchange = () => { $('noteMsg').textContent = ''; loadNoteForm(); };
+$('saveNote').onclick = () => {
+  const d = $('noteDate').value;
+  if (!d) return $('noteMsg').textContent = 'Please choose a date.';
+  if (parse(d) > today()) return $('noteMsg').textContent = 'The date cannot be in the future.';
+  const symptoms = [...document.querySelectorAll('#dailySymptoms input:checked')].map(i => i.value);
+  const note = $('noteText').value.trim();
+  if (!pickedMood && !symptoms.length && !note) return $('noteMsg').textContent = 'Choose a mood, a symptom or write a note first.';
+  data.daily = data.daily || {};
+  data.daily[d] = { mood: pickedMood || null, symptoms, note };
+  saveData(); $('noteMsg').textContent = lang === 'ne' ? 'सुरक्षित भयो।' : 'Saved.'; renderNotes();
+};
+function renderNotes() {
+  const daily = data.daily || {}, t = today();
+  if (!$('noteDate').value) loadNoteForm();
+  // Mood line chart, last 30 days
+  const W = 380, Hh = 220, L = 30, R = 8, T = 10, B = 26, days = 30;
+  const pts = [];
+  for (let i = days - 1; i >= 0; i--) { const d = addDays(t, -i), n = daily[fmt(d)]; if (n && n.mood) pts.push({ i: days - 1 - i, m: n.mood, d }); }
+  const x = i => L + i * (W - L - R) / (days - 1), y = m => T + (5 - m) * (Hh - T - B) / 4;
+  if (!pts.length) $('moodChart').innerHTML = `<p class="muted">${lang === 'ne' ? 'मुड छानेर टिपोट सुरक्षित गरेपछि चार्ट देखिन्छ।' : 'Save a note with a mood to see your chart.'}</p>`;
+  else {
+    let g = '';
+    for (let m = 1; m <= 5; m++) g += `<line x1="${L}" x2="${W - R}" y1="${y(m)}" y2="${y(m)}" class="grid-l"/><text x="${L - 8}" y="${y(m) + 5}" text-anchor="end" font-size="13">${MOODS[m - 1].e}</text>`;
+    // shade logged period days
+    data.periods.forEach(p => { for (let k = 0; k < p.length; k++) { const i = days - 1 - daysBetween(addDays(parse(p.start), k), t); if (i >= 0 && i < days) g += `<rect x="${x(i) - 6}" y="${T}" width="12" height="${Hh - T - B}" class="per-band"/>`; } });
+    g += `<polyline points="${pts.map(p => x(p.i) + ',' + y(p.m)).join(' ')}" class="mood-line"/>`;
+    g += pts.map(p => `<circle cx="${x(p.i)}" cy="${y(p.m)}" r="4.5" class="mood-dot"><title>${pretty(p.d)}: ${MOODS[p.m - 1][lang === 'ne' ? 'ne' : 'en']}</title></circle>`).join('');
+    [0, 15, 29].forEach(i => g += `<text x="${x(i)}" y="${Hh - 6}" text-anchor="${i === 0 ? 'start' : i === 29 ? 'end' : 'middle'}" class="axis-t">${addDays(t, i - 29).toLocaleDateString(lang === 'ne' ? 'ne-NP' : 'en-GB', { day: 'numeric', month: 'short' })}</text>`);
+    $('moodChart').innerHTML = `<svg viewBox="0 0 ${W} ${Hh}" class="chart" role="img" aria-label="Mood chart">${g}</svg><p class="muted"><i class="sw period"></i> ${lang === 'ne' ? 'महिनावारीका दिन' : 'Period days'}</p>`;
+  }
+  // Symptom bars, last 90 days (daily notes and logged periods)
+  const counts = {};
+  Object.entries(daily).forEach(([d, n]) => { const a = daysBetween(parse(d), t); if (a >= 0 && a < 90) (n.symptoms || []).forEach(s => counts[s] = (counts[s] || 0) + 1); });
+  const top = Object.entries(counts).sort((a, b) => b[1] - a[1]).slice(0, 6), max = top.length ? top[0][1] : 1;
+  $('symptomChart').innerHTML = top.length ? top.map(([s, c]) => `<div class="bar-row"><span>${esc(s)}</span><div class="bar"><i style="width:${Math.round(c / max * 100)}%"></i></div><b>${c}</b></div>`).join('')
+    : `<p class="muted">${lang === 'ne' ? 'अहिलेसम्म कुनै लक्षण दर्ता छैन।' : 'No symptoms noted yet.'}</p>`;
+  // Recent list
+  const ul = $('noteList'); ul.innerHTML = '';
+  const keys = Object.keys(daily).sort().reverse().slice(0, 14);
+  if (!keys.length) { ul.innerHTML = `<li class="muted">${lang === 'ne' ? 'अहिलेसम्म टिपोट छैन।' : 'No notes yet.'}</li>`; return; }
+  keys.forEach(k => {
+    const n = daily[k], m = n.mood ? MOODS[n.mood - 1] : null;
+    const li = document.createElement('li');
+    li.innerHTML = `<span><b>${m ? m.e + ' ' : ''}${esc(pretty(parse(k)))}</b><br><span class="muted">${esc((n.symptoms || []).join(', ') || '-')}${n.note ? ' · ' + esc(n.note) : ''}</span></span>`;
+    const edit = document.createElement('button'); edit.className = 'secondary'; edit.textContent = lang === 'ne' ? 'सम्पादन' : 'Edit';
+    edit.onclick = () => { $('noteDate').value = k; loadNoteForm(); window.scrollTo(0, 0); };
+    const del = document.createElement('button'); del.className = 'secondary'; del.textContent = lang === 'ne' ? 'मेटाउनुहोस्' : 'Delete';
+    del.onclick = () => { delete data.daily[k]; saveData(); if ($('noteDate').value === k) loadNoteForm(); renderNotes(); };
+    const box = document.createElement('span'); box.className = 'row-btns'; box.append(edit, del); li.appendChild(box); ul.appendChild(li);
+  });
+}
+
+// ---------- Feedback ----------
+let fbRating = 0, fbUnsub = null;
+$('fbStars').innerHTML = [1, 2, 3, 4, 5].map(v => `<button type="button" data-v="${v}" aria-label="${v} of 5">★</button>`).join('');
+$('fbStars').onclick = e => { const b = e.target.closest('button'); if (!b) return; fbRating = Number(b.dataset.v); paintStars(); };
+function paintStars() { document.querySelectorAll('#fbStars button').forEach(b => b.classList.toggle('on', Number(b.dataset.v) <= fbRating)); }
+$('sendFeedback').onclick = async () => {
+  if (!fbRating) return $('fbMsg').textContent = lang === 'ne' ? 'कृपया तारा छान्नुहोस्।' : 'Please choose a star rating.';
+  $('sendFeedback').disabled = true;
+  try {
+    await cloud.sendFeedback({ uid: me.uid, rating: fbRating, feature: $('fbFeature').value, text: $('fbText').value.trim(), created: Date.now() });
+    fbRating = 0; paintStars(); $('fbFeature').value = ''; $('fbText').value = '';
+    $('fbMsg').textContent = lang === 'ne' ? 'धन्यवाद! प्रतिक्रिया पठाइयो।' : 'Thank you! Your feedback was sent.';
+  } catch (e) { $('fbMsg').textContent = lang === 'ne' ? 'पठाउन सकिएन। फेरि प्रयास गर्नुहोस्।' : 'Could not send. Please try again.'; }
+  $('sendFeedback').disabled = false;
+};
+function watchFeedbackForAdmin() {
+  if (fbUnsub) { fbUnsub(); fbUnsub = null; }
+  $('fbAdmin').hidden = !(me && me.role === 'admin');
+  if (!me || me.role !== 'admin') return;
+  fbUnsub = cloud.watchFeedback(list => {
+    if (!list) { $('fbAdmin').innerHTML = '<p class="muted">Feedback could not be loaded.</p>'; return; }
+    const avg = list.length ? (list.reduce((a, f) => a + f.rating, 0) / list.length).toFixed(1) : '-';
+    $('fbAdmin').innerHTML = `<h3>Feedback received (admin only)</h3><div class="stats"><div class="stat"><span>Responses</span><b>${list.length}</b></div><div class="stat"><span>Average ease of use</span><b>${avg} / 5</b></div></div>
+      <ul class="list">${list.slice(0, 20).map(f => `<li><span><b>${'★'.repeat(f.rating)}${'☆'.repeat(5 - f.rating)}</b> ${esc(f.feature || '')}<br><span class="muted">${esc(f.text || '-')} · ${esc(new Date(f.created).toLocaleDateString('en-GB'))}</span></span></li>`).join('')}</ul>`;
+  });
+}
+
+// ---------- Install as an app (PWA) ----------
+let installEvt = null;
+window.addEventListener('beforeinstallprompt', e => { e.preventDefault(); installEvt = e; $('installBtn').hidden = false; });
+$('installBtn').onclick = async () => { if (!installEvt) return; installEvt.prompt(); await installEvt.userChoice; installEvt = null; $('installBtn').hidden = true; };
+window.addEventListener('appinstalled', () => { $('installBtn').hidden = true; });
+if ('serviceWorker' in navigator) window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+window.addEventListener('offline', () => showSync('You are offline. Changes are saved on this device and will sync when you are back online.'));
+window.addEventListener('online', () => showSync(''));
 
 // ---------- Pregnancy (due date = LMP + 280 days) ----------
 $('calcDue').onclick = () => {
@@ -540,18 +660,19 @@ function renderAll() {
   $('todayLine').textContent = calMode === 'bs'
     ? (formatBs(t, lang === 'ne') || '') + ' · ' + t.toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' })
     : t.toLocaleDateString(lang === 'ne' ? 'ne-NP' : 'en-GB', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }) + (formatBs(t, lang === 'ne') ? ' · ' + formatBs(t, lang === 'ne') : '');
-  renderHome(); renderHistory(); renderPregnancy(); renderArticles(); renderForum(); renderReminders(); renderPartner(); renderContacts(); renderProfile();
+  renderHome(); renderHistory(); renderNotes(); renderPregnancy(); renderArticles(); renderForum(); renderReminders(); renderPartner(); renderContacts(); renderProfile();
 }
 function enterApp() {
   $('auth').hidden = true; $('app').hidden = false;
   if (forumUnsub) forumUnsub();
   forumUnsub = cloud.watchForum(list => { forumCache = list; if (data) renderForum(); });
-  refreshToggles(); renderAll(); checkReminders(); showPage('home');
+  refreshToggles(); renderAll(); checkReminders(); watchFeedbackForAdmin(); showPage('home');
 }
 
 // ---------- Start-up ----------
 function leaveApp() {
   if (forumUnsub) { forumUnsub(); forumUnsub = null; }
+  if (fbUnsub) { fbUnsub(); fbUnsub = null; }
   me = null; data = null; forumCache = [];
   $('app').hidden = true; $('auth').hidden = false;
 }
