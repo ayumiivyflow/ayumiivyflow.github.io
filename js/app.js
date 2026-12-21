@@ -386,6 +386,7 @@ function renderHero() {
   $('hero').hidden = !ph;
   if (!ph) return;
   if (ph.stale) {
+    $('heroTip').hidden = false;
     $('heroRing').style.setProperty('--p', '100%');
     $('heroDay').textContent = '!';
     $('heroPhase').textContent = ne ? 'महिनावारी ढिलो भएको हुन सक्छ' : 'Your period may be late';
